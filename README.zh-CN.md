@@ -156,6 +156,8 @@ sudo cmdgate admin doctor                # 检查权限、命令、凭证和渠�
 
 把生产凭证从 `.env`、`~/.aws` 等 Agent 可读位置移走。审批账号也应放在 Agent 无法操作的环境中，例如独立手机。
 
+使用 `cmdgate run --help` 或 `cmdgate help run` 查看选项及示例。多级命令也支持帮助，例如 `cmdgate admin sync --help`。
+
 配置完成后，你或 Agent 使用普通用户身份请求命令：
 
 ```bash

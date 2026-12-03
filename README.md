@@ -156,6 +156,8 @@ sudo cmdgate admin doctor                # Check permissions, commands, credenti
 
 Remove production credentials from agent-readable locations such as `.env` and `~/.aws`. Keep the approval account outside the agent's control, for example on a separate phone.
 
+For options and examples, run `cmdgate run --help` or `cmdgate help run`. Nested commands also have help, for example `cmdgate admin sync --help`.
+
 Once configured, you or the agent can request commands as a regular user:
 
 ```bash

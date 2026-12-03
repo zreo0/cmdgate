@@ -17,55 +17,6 @@ import (
 // Version 是程序版本，发布时通过 -ldflags 覆盖
 var Version = "dev"
 
-const usage = `cmdgate - a gate between AI agents and privileged commands
-
-Usage: cmdgate <command> [arguments]
-
-Client commands (what an agent uses):
-  list                               List the actions you may request
-  describe <action>                  Show an action's parameters and risk level
-  run [flags] <action> [--key value] Request an action
-      --json                           Print the request as JSON
-      --timeout <duration>             How long to wait for an auto action (default 90s)
-      --no-wait                        Return right after submitting
-      --file <param>=<path>            Upload a local file as a file parameter
-  status [--json] <id>               Show a request
-  wait [--json] [--timeout <duration>] <id>
-                                     Wait for a request to finish (default 5m)
-  cancel <id>                        Cancel a request
-  login [--ca <file>] <url>          Use a remote server (reads the token from stdin)
-  logout                             Forget the remote server
-  whoami                             Show how the server identifies you
-
-Developing actions:
-  dev run [--file p=path] <dir> [--key value]
-                                     Run an action directory directly, as you, without secrets
-  serve --dev                        Run a server as yourself (no isolation, for trying things out)
-
-Administration (needs sudo on an installed system):
-  install --mode local|server [--listen addr] [--no-service]
-  update [--version vX.Y.Z]          Update the installed binary and restart its service
-  uninstall [--purge]
-  admin sync [--yes] <dir>           Install or update actions from a directory
-  admin action list|show <name>|remove <name>
-  admin request list|show <id>
-  admin approve <id> | admin deny <id>   Emergency decision when the channel is down
-  admin audit tail [-n <lines>]
-  admin prune --older <duration>     Delete finished requests older than e.g. 30d
-  admin export <file> [--with-history] | admin import <file>
-  admin doctor                       Check permissions, actions, secrets and channels
-  secret set <NAME> | list | rm <NAME>
-  channel add <type> [--name <name>] | list | remove <name>
-  user add <name> | remove <name> | list     (server mode)
-
-Other:
-  serve                              Run the server (started by the system service)
-  version
-
-Environment:
-  CMDGATE_DATA_DIR                   Data directory (default /opt/cmdgate)
-`
-
 // exitError 让命令以指定的退出码结束，msg 为空时不打印任何内容
 type exitError struct {
 	code int
@@ -80,10 +31,10 @@ func (e *exitError) Error() string { return e.msg }
 // 参数 args 不含程序名，返回进程的退出码
 func Main(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprint(os.Stderr, usage)
+		writeHelp(os.Stderr, "")
 		return 2
 	}
-	err := dispatch(args[0], args[1:])
+	err := dispatch(args)
 	if err == nil {
 		return 0
 	}
@@ -99,7 +50,21 @@ func Main(args []string) int {
 }
 
 // dispatch 按命令名调用对应处理函数，未知命令返回用法错误
-func dispatch(cmd string, args []string) error {
+func dispatch(argv []string) error {
+	cmd, args := argv[0], argv[1:]
+	if cmd == "help" || cmd == "--help" || cmd == "-h" {
+		topic := strings.Join(args, " ")
+		if !writeHelp(os.Stdout, topic) {
+			return usageErr("unknown help topic %q", topic)
+		}
+		return nil
+	}
+	// 只在已知命令路径后识别帮助，保留操作自己的参数和值
+	if end := len(argv) - 1; argv[end] == "--help" || argv[end] == "-h" {
+		if writeHelp(os.Stdout, strings.Join(argv[:end], " ")) {
+			return nil
+		}
+	}
 	switch cmd {
 	case "list":
 		return cmdList(args)
@@ -139,9 +104,6 @@ func dispatch(cmd string, args []string) error {
 		return cmdUser(args)
 	case "version", "--version":
 		fmt.Println(store.Name, Version)
-		return nil
-	case "help", "-h", "--help":
-		fmt.Print(usage)
 		return nil
 	}
 	return usageErr("unknown command %q, run '%s help'", cmd, store.Name)

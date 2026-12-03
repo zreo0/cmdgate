@@ -617,6 +617,26 @@ func TestServerModeRefusesPlainHTTPUnlessAskedTo(t *testing.T) {
 	}
 }
 
+// TestCommandHelpShowsOnlyTheSelectedTopic 验证帮助无需已配置的本机或远端服务
+func TestCommandHelpShowsOnlyTheSelectedTopic(t *testing.T) {
+	e := newEnv(t)
+	for _, topic := range [][]string{{"run"}, {"admin", "request"}, {"admin", "action", "remove"}} {
+		direct := e.ok(append(topic, "--help")...)
+		explicit := e.ok(append([]string{"help"}, topic...)...)
+		if explicit != direct || strings.Contains(direct, "Client commands") {
+			t.Fatalf("unexpected help for %v: %q / %q", topic, direct, explicit)
+		}
+		mustContain(t, direct, "cmdgate "+strings.Join(topic, " "))
+	}
+	mustContain(t, e.ok("run", "-h"), "cmdgate run --file")
+	if out, code := e.run("help", "missing"); code != 2 {
+		t.Fatalf("unknown help topic returned %d: %s", code, out)
+	}
+	// 操作名之后的 --help 也可以是操作自身的参数
+	dir := writeAction(t, "custom", "params: {help: {type: string}}\n", "echo \"$CMDGATE_PARAM_HELP\"")
+	mustContain(t, e.ok("dev", "run", dir, "--help", "custom-value"), "custom-value")
+}
+
 func TestDevRun(t *testing.T) {
 	e := newEnv(t)
 	e.extra = []string{"DEPLOY_TOKEN=local-test-value"}
