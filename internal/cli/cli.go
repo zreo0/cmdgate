@@ -25,11 +25,13 @@ Client commands (what an agent uses):
   list                               List the actions you may request
   describe <action>                  Show an action's parameters and risk level
   run [flags] <action> [--key value] Request an action
+      --json                           Print the request as JSON
       --timeout <duration>             How long to wait for an auto action (default 90s)
       --no-wait                        Return right after submitting
       --file <param>=<path>            Upload a local file as a file parameter
-  status <id>                        Show a request
-  wait [--timeout <duration>] <id>   Wait for a request to finish (default 5m)
+  status [--json] <id>               Show a request
+  wait [--json] [--timeout <duration>] <id>
+                                     Wait for a request to finish (default 5m)
   cancel <id>                        Cancel a request
   login [--ca <file>] <url>          Use a remote server (reads the token from stdin)
   logout                             Forget the remote server

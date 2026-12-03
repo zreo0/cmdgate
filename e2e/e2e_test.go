@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"cmdgate/internal/api"
 	"cmdgate/internal/store"
 	"cmdgate/internal/testutil/faketg"
 )
@@ -347,6 +348,32 @@ func TestAutoActions(t *testing.T) {
 	if out, code := e.run("run", "fail"); code != 7 || !strings.Contains(out, "oops") {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
+}
+
+// TestRequestJSONDistinguishesFailureFromTimeout 验证相同退出码下请求状态仍可区分
+func TestRequestJSONDistinguishesFailureFromTimeout(t *testing.T) {
+	e := newEnv(t)
+	e.startServer("--dev")
+	// 模拟脚本错误码恰好等于等待超时的退出码
+	e.ok("admin", "sync", "--yes", writeAction(t, "fails", "risk: {default: auto}\n", "echo failed; exit 3"))
+	e.ok("admin", "sync", "--yes", writeAction(t, "approval", "", "true"))
+	read := func(wantCode int, wantState string, args ...string) api.RequestView {
+		t.Helper()
+		out, code := e.run(args...)
+		var v api.RequestView
+		if err := json.Unmarshal([]byte(out), &v); err != nil || code != wantCode || v.State != wantState || v.ID == "" {
+			t.Fatalf("%v returned %d, %q (JSON error: %v)", args, code, out, err)
+		}
+		return v
+	}
+	failed := read(3, store.StateFailed, "run", "--json", "fails")
+	if failed.ExitCode == nil || *failed.ExitCode != 3 || failed.Output != "failed\n" {
+		t.Fatalf("incomplete failure: %+v", failed)
+	}
+	read(0, store.StateFailed, "status", "--json", failed.ID)
+	read(3, store.StateFailed, "wait", "--json", failed.ID)
+	pending := read(0, store.StatePending, "run", "--json", "approval")
+	read(3, store.StatePending, "wait", "--json", "--timeout", "0s", pending.ID)
 }
 
 func TestApprovalFlow(t *testing.T) {

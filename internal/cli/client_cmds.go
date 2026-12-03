@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -134,7 +135,7 @@ func printAction(a *api.ActionView) {
 
 // cmdRun 解析参数和文件并提交操作请求，按选项等待结果
 func cmdRun(args []string) error {
-	f, rest, err := parseFlags(args, map[string]bool{"timeout": true, "no-wait": false, "file": true})
+	f, rest, err := parseFlags(args, map[string]bool{"timeout": true, "no-wait": false, "file": true, "json": false})
 	if err != nil {
 		return err
 	}
@@ -168,35 +169,38 @@ func cmdRun(args []string) error {
 			return err
 		}
 	}
-	return report(v, false)
+	return report(v, false, f.has("json"))
 }
 
 // cmdStatus 查询并显示指定请求的状态
 func cmdStatus(args []string) error {
-	if len(args) != 1 {
-		return usageErr("usage: %s status <id>", store.Name)
+	f, rest, err := parseFlags(args, map[string]bool{"json": false})
+	if err != nil {
+		return err
+	}
+	if len(rest) != 1 {
+		return usageErr("usage: %s status [--json] <id>", store.Name)
 	}
 	c, err := client.New()
 	if err != nil {
 		return err
 	}
-	v, err := c.Get(args[0], 0)
+	v, err := c.Get(rest[0], 0)
 	if err != nil {
 		return err
 	}
 	// status 只是查询，查到了就返回 0，请求本身的结果由 run 和 wait 的退出码表示
-	printRequest(v)
-	return nil
+	return writeRequest(v, f.has("json"))
 }
 
 // cmdWait 等待指定请求结束，超时返回对应的退出状态
 func cmdWait(args []string) error {
-	f, rest, err := parseFlags(args, map[string]bool{"timeout": true})
+	f, rest, err := parseFlags(args, map[string]bool{"timeout": true, "json": false})
 	if err != nil {
 		return err
 	}
 	if len(rest) != 1 {
-		return usageErr("usage: %s wait [--timeout <duration>] <id>", store.Name)
+		return usageErr("usage: %s wait [--json] [--timeout <duration>] <id>", store.Name)
 	}
 	timeout, err := time.ParseDuration(f.get("timeout", defaultWaitTimeout.String()))
 	if err != nil {
@@ -210,7 +214,7 @@ func cmdWait(args []string) error {
 	if err != nil {
 		return err
 	}
-	return report(v, true)
+	return report(v, true, f.has("json"))
 }
 
 // cmdCancel 取消当前身份有权取消的请求
@@ -249,8 +253,10 @@ func waitFor(c *client.Client, id string, timeout time.Duration) (*api.RequestVi
 //
 // 参数 waited 表示调用者明确要求等到结束，此时未结束算作超时
 // 成功返回 0，脚本失败返回脚本的退出码，未执行返回 2，等待超时返回 3
-func report(v *api.RequestView, waited bool) error {
-	printRequest(v)
+func report(v *api.RequestView, waited, asJSON bool) error {
+	if err := writeRequest(v, asJSON); err != nil {
+		return err
+	}
 	switch v.State {
 	case store.StateSucceeded:
 		return nil
@@ -267,6 +273,15 @@ func report(v *api.RequestView, waited bool) error {
 		return nil
 	}
 	return &exitError{code: exitNotExecuted}
+}
+
+// writeRequest 按所选格式输出服务端返回的请求视图
+func writeRequest(v *api.RequestView, asJSON bool) error {
+	if asJSON {
+		return json.NewEncoder(os.Stdout).Encode(v)
+	}
+	printRequest(v)
+	return nil
 }
 
 // printRequest 打印请求状态、审批信息和可见输出

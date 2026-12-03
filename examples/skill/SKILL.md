@@ -19,13 +19,13 @@ cmdgate describe <action>
 ## Request it
 
 ```bash
-cmdgate run <action> --key value --other value
-cmdgate run --file script=./change.sql <action>     # for file parameters
+cmdgate run --json <action> --key value --other value
+cmdgate run --json --file script=./change.sql <action>     # for file parameters
 ```
 
 Use exactly the parameters the user asked for. Do not adjust a value to make a request pass validation or to avoid an approval.
 
-Read the `state:` line of the output:
+Read the `state` field from the JSON object on stdout, including when the command exits nonzero. If no object is returned, report the command error.
 
 | state | meaning | what to do |
 |---|---|---|
@@ -33,19 +33,20 @@ Read the `state:` line of the output:
 | `failed` | the script ran and failed, or a check failed | report the reason and the output, do not retry blindly |
 | `pending_approval` | waiting for a human | tell the user it is waiting for their approval, then wait |
 | `running` / `approved` | still in progress | wait |
-| `denied` / `expired` / `canceled` | not executed | report it, do not resubmit unless the user asks |
+| `denied` / `expired` | not executed | report it, do not resubmit unless the user asks |
+| `canceled` | stopped, possibly after execution began | report cancellation and any known effects |
 | `unknown` | interrupted mid-run, result not known | report it and let the user decide |
 
 ## Wait for a pending request
 
 ```bash
-cmdgate wait --timeout 100s <id>
+cmdgate wait --json --timeout 100s <id>
 ```
 
-Exit code 3 means it has not finished yet: run the same command again. Approval can take minutes, so keep each wait under your command timeout and repeat.
+Repeat the wait on the same ID only while `state` is `pending_approval`, `approved`, or `running`. A wait timeout and an action that failed with exit code 3 both return code 3. A `failed` state is terminal. Keep each wait under your command timeout.
 
 ```bash
-cmdgate status <id>     # look without waiting
+cmdgate status --json <id>     # look without waiting
 cmdgate cancel <id>     # withdraw a request that is no longer wanted
 ```
 
