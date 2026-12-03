@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -543,5 +544,28 @@ func TestAdminDecisionWorksWithoutChannel(t *testing.T) {
 	}
 	if done := f.wait(req.ID); done.State != store.StateSucceeded || done.Approver != "admin:root" || !exists(path) {
 		t.Fatalf("state %s approver %q", done.State, done.Approver)
+	}
+}
+
+// TestRecentRequestsLimitsAfterFiltering 验证已落盘的个人请求先按身份筛选再取最近 20 条
+func TestRecentRequestsLimitsAfterFiltering(t *testing.T) {
+	f := newFixture(t)
+	for i := range 23 {
+		r := &store.Request{ID: fmt.Sprintf("%02x", 42-i), Requester: user.Name, CreatedAt: time.Unix(int64(i), 0)}
+		if i == 22 {
+			r.Requester = "bob"
+		}
+		if err := f.st.SaveRequest(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := f.eng.RecentRequests(t.Context(), user)
+	if err != nil || len(rows) != 20 {
+		t.Fatalf("got %d requests: %v", len(rows), err)
+	}
+	for i, row := range rows {
+		if row.CreatedAt.Unix() != int64(21-i) {
+			t.Fatalf("unexpected request at position %d: %+v", i, row)
+		}
 	}
 }

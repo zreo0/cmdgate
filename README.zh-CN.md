@@ -171,6 +171,8 @@ cmdgate wait --timeout 100s <id>
 
 需要审批时，`run` 返回请求 ID 和 `pending_approval`；批准后由服务端自动执行。`run`、`wait`、`status` 支持在操作名或请求 ID 前加 `--json`。即使退出码非零，也应读取 `state` 字段。等待超时和脚本以 `3` 失败都会返回 `3`，只有状态为 `pending_approval`、`approved` 或 `running` 时才继续等待同一 ID。也可用 `cmdgate status <id>` 查询，或用 `cmdgate cancel <id>` 取消。取消不能撤销已经产生的外部副作用。
 
+忘了请求 ID 时，运行 `cmdgate requests` 查看本人最近的 20 条请求，最新的排在最前。使用找回的 ID 运行 `cmdgate status` 或 `cmdgate wait`。
+
 可将提供的 [Agent Skill](examples/skill/SKILL.md) 接入 Agent，让它通过 `list`、`describe` 发现可用命令，并按状态等待和报告结果。
 
 ## 通知与审批渠道

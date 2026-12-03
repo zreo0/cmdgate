@@ -191,6 +191,13 @@ func (c *Client) Submit(req api.SubmitRequest) (*api.RequestView, error) {
 	return &out, c.do("POST", "/v1/requests", req, &out)
 }
 
+// RecentRequests 获取当前身份最近发起的请求摘要
+func (c *Client) RecentRequests() ([]api.RequestSummary, error) {
+	var rows []api.RequestSummary
+	err := c.do("GET", "/v1/requests", nil, &rows)
+	return rows, err
+}
+
 // Get 查询请求状态，wait 大于 0 时服务端会等到请求结束或超时再返回
 func (c *Client) Get(id string, wait time.Duration) (*api.RequestView, error) {
 	path := "/v1/requests/" + url.PathEscape(id)

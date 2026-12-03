@@ -3,6 +3,7 @@ package store
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -313,20 +314,33 @@ func (s *Store) LoadRequest(id string) (*Request, error) {
 
 // ListRequests 读取全部请求记录，按创建时间从新到旧排序
 func (s *Store) ListRequests() ([]*Request, error) {
-	entries, err := os.ReadDir(s.Path("requests"))
+	var out []*Request
+	err := s.WalkRequests(context.Background(), func(r *Request) {
+		out = append(out, r)
+	})
 	if err != nil {
 		return nil, err
 	}
-	var out []*Request
-	for _, e := range entries {
-		r, err := s.LoadRequest(e.Name())
-		if err != nil {
-			continue
-		}
-		out = append(out, r)
-	}
 	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
 	return out, nil
+}
+
+// WalkRequests 逐个访问已落盘的请求，不保留完整历史；跳过尚未写好或已清理的记录
+func (s *Store) WalkRequests(ctx context.Context, visit func(*Request)) error {
+	entries, err := os.ReadDir(s.Path("requests"))
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		r, err := s.LoadRequest(entry.Name())
+		if err == nil {
+			visit(r)
+		}
+	}
+	return nil
 }
 
 // validID 返回请求 ID 是否满足安全路径片段的约束

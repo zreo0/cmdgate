@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"cmdgate/internal/action"
+	"cmdgate/internal/api"
 	"cmdgate/internal/channel"
 	"cmdgate/internal/store"
 )
@@ -747,6 +748,22 @@ func (e *Engine) Cancel(id string, who Identity) error {
 	ent.cancel()
 	e.mu.Unlock()
 	return nil
+}
+
+// RecentRequests 返回当前身份最近的 20 条请求摘要，管理员的个人列表也只包含本人发起的请求
+func (e *Engine) RecentRequests(ctx context.Context, who Identity) ([]api.RequestSummary, error) {
+	const limit = 20
+	rows := []api.RequestSummary{}
+	err := e.st.WalkRequests(ctx, func(r *store.Request) {
+		if r.Requester == who.Name {
+			rows = append(rows, api.RequestSummary{ID: r.ID, Action: r.Action, State: r.State, CreatedAt: r.CreatedAt})
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].CreatedAt.After(rows[j].CreatedAt) })
+	return rows[:min(len(rows), limit)], nil
 }
 
 // Get 返回一个请求的当前状态，只有发起者和管理员可以查看

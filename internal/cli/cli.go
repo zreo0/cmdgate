@@ -72,6 +72,8 @@ func dispatch(argv []string) error {
 		return cmdDescribe(args)
 	case "run":
 		return cmdRun(args)
+	case "requests":
+		return cmdRequests(args)
 	case "status":
 		return cmdStatus(args)
 	case "wait":

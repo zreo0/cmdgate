@@ -31,6 +31,14 @@ type SubmitRequest struct {
 	Files map[string][]byte `json:"files,omitempty"`
 }
 
+// RequestSummary 是个人历史中的一行，详情和输出由单个请求接口提供
+type RequestSummary struct {
+	ID        string    `json:"id"`
+	Action    string    `json:"action"`
+	State     string    `json:"state"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 // RequestView 是返回给调用者的请求状态
 type RequestView struct {
 	ID        string            `json:"id"`

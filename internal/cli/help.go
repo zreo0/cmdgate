@@ -22,6 +22,7 @@ var helpGroups = []struct {
 		{"list", "", "List the actions you may request"},
 		{"describe", "<action>", "Show an action's parameters and approval policy"},
 		{"run", "[flags] <action> [--key value ...]", "Submit an action and report its state"},
+		{"requests", "", "List your 20 most recent requests, newest first"},
 		{"status", "[--json] <id>", "Show a request"},
 		{"wait", "[--json] [--timeout <duration>] <id>", "Wait for a request to finish (default 5m)"},
 		{"cancel", "<id>", "Cancel a request"},

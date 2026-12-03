@@ -606,7 +606,25 @@ func TestServerMode(t *testing.T) {
 		t.Fatalf("login failed:\n%s", out)
 	}
 	mustContain(t, alice.ok("whoami"), "name: alice", "admin: false", "mode: server")
-	mustContain(t, alice.ok("run", "hello", "--name", "remote"), "hello, remote")
+	mustContain(t, alice.ok("requests"), "no requests")
+	remoteRun := alice.ok("run", "hello", "--name", "remote")
+	mustContain(t, remoteRun, "hello, remote")
+	match := idRe.FindStringSubmatch(remoteRun)
+	if len(match) != 2 {
+		t.Fatalf("missing remote request ID: %s", remoteRun)
+	}
+	remoteID := match[1]
+	localRun := srv.ok("run", "hello")
+	match = idRe.FindStringSubmatch(localRun)
+	if len(match) != 2 {
+		t.Fatalf("missing local request ID: %s", localRun)
+	}
+	localID := match[1]
+	listing := alice.ok("requests")
+	mustContain(t, listing, remoteID, "succeeded", "hello")
+	if strings.Contains(listing, localID) || strings.Contains(srv.ok("requests"), remoteID) {
+		t.Fatal("requests includes another caller's history")
+	}
 
 	// 操作可以限定发起人，名单外的用户既看不到也调不了
 	if strings.Contains(alice.ok("list"), "bobonly") {
@@ -628,6 +646,25 @@ func TestServerMode(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("admin endpoint over the network: status %d", resp.StatusCode)
+	}
+
+	// 直接查询接口也只返回本人的摘要，额外的身份参数不能改变范围
+	req, err = http.NewRequest("GET", url+"/v1/requests?requester=bob", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err = raw.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var rows []map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || len(rows) != 1 || len(rows[0]) != 4 || rows[0]["id"] != remoteID || rows[0]["created_at"] == nil {
+		t.Fatalf("unexpected personal history: %+v", rows)
 	}
 
 	// 吊销后令牌立即失效，不需要重启服务端

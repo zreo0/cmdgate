@@ -303,6 +303,24 @@ func TestIsolation(t *testing.T) {
 		mustContain(t, out, "name: agent", "admin: false", "mode: local")
 	})
 
+	t.Run("personal history uses the socket peer identity", func(t *testing.T) {
+		out, code := as(t, root, cg, "run", "hello")
+		match := idRe.FindStringSubmatch(out)
+		if code != 0 || len(match) != 2 {
+			t.Fatalf("root request exited %d: %s", code, out)
+		}
+		rootID := match[1]
+		out, code = as(t, agent, cg, "run", "hello")
+		match = idRe.FindStringSubmatch(out)
+		if code != 0 || len(match) != 2 {
+			t.Fatalf("agent request exited %d: %s", code, out)
+		}
+		out, code = as(t, agent, cg, "requests")
+		if code != 0 || strings.Contains(out, rootID) || !strings.Contains(out, match[1]) {
+			t.Fatalf("unexpected personal history (exit %d): %s", code, out)
+		}
+	})
+
 	t.Run("agent can run an action that needs a secret", func(t *testing.T) {
 		out, code := as(t, agent, cg, "run", "deploy", "--env", "staging", "--version", "1.2.3")
 		if code != 0 {

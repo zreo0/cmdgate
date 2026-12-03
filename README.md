@@ -171,6 +171,8 @@ cmdgate wait --timeout 100s <id>
 
 When approval is required, `run` returns a request ID and `pending_approval`; the service executes automatically after approval. `run`, `wait` and `status` accept `--json` before the action name or request ID. Read the `state` field even on a nonzero exit. A wait timeout and a script that exits with code `3` both return `3`. Keep waiting on the same ID only while its state is `pending_approval`, `approved` or `running`. Use `cmdgate status <id>` to check progress or `cmdgate cancel <id>` to cancel. Cancellation does not undo effects that have already occurred.
 
+Lost a request ID? Run `cmdgate requests` to see your 20 most recent requests, newest first. Use its ID with `cmdgate status` or `cmdgate wait` to resume.
+
 Give your agent the supplied [Agent Skill](examples/skill/SKILL.md) so it can discover commands through `list` and `describe`, then wait and report results according to the request state.
 
 ## Notification and approval channels

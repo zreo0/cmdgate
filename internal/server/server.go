@@ -164,6 +164,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /v1/whoami", s.auth(s.whoami))
 	mux.HandleFunc("GET /v1/actions", s.auth(s.listActions))
 	mux.HandleFunc("GET /v1/actions/{name}", s.auth(s.describeAction))
+	mux.HandleFunc("GET /v1/requests", s.auth(s.listRequests))
 	mux.HandleFunc("POST /v1/requests", s.auth(s.submit))
 	mux.HandleFunc("GET /v1/requests/{id}", s.auth(s.getRequest))
 	mux.HandleFunc("POST /v1/requests/{id}/cancel", s.auth(s.cancel))
@@ -252,6 +253,16 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request, who engine.Ident
 		return
 	}
 	writeJSON(w, http.StatusCreated, s.view(req))
+}
+
+// listRequests 以经过认证的调用者身份查询其个人请求历史
+func (s *Server) listRequests(w http.ResponseWriter, r *http.Request, who engine.Identity) {
+	rows, err := s.eng.RecentRequests(r.Context(), who)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rows)
 }
 
 // getRequest 查询请求并按等待参数返回状态与可见输出

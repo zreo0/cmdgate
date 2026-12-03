@@ -172,6 +172,31 @@ func cmdRun(args []string) error {
 	return report(v, false, f.has("json"))
 }
 
+// cmdRequests 列出当前身份最近发起的请求，方便找回 ID
+func cmdRequests(args []string) error {
+	if len(args) != 0 {
+		return usageErr("usage: %s requests", store.Name)
+	}
+	c, err := client.New()
+	if err != nil {
+		return err
+	}
+	rows, err := c.RecentRequests()
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		fmt.Println("no requests")
+		return nil
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "ID\tCREATED\tACTION\tSTATE")
+	for _, row := range rows {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", row.ID, row.CreatedAt.Local().Format(time.RFC3339), row.Action, row.State)
+	}
+	return w.Flush()
+}
+
 // cmdStatus 查询并显示指定请求的状态
 func cmdStatus(args []string) error {
 	f, rest, err := parseFlags(args, map[string]bool{"json": false})

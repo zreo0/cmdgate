@@ -50,6 +50,8 @@ cmdgate status --json <id>     # look without waiting
 cmdgate cancel <id>     # withdraw a request that is no longer wanted
 ```
 
+If you lost the ID, use `cmdgate requests` to see your 20 most recent requests. Check the action and creation time. If several entries could be the original request, ask the user before taking another action.
+
 ## Rules
 
 - Never submit the same approval request repeatedly. One request, then wait.
