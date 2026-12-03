@@ -310,9 +310,12 @@ func (e *Engine) submit(id Identity, name string, params map[string]string, file
 	var recipients []string
 	if level == action.LevelApprove {
 		// 审批相关的配置在创建请求前全部确定，任何一项有问题都直接拒绝
-		req.Channel, recipients, err = e.resolveApproval(act)
+		req.Channel, recipients, err = ResolveApproval(act.Approval, e.cfg.Channels)
 		if err != nil {
-			return nil, err
+			return nil, errf(http.StatusConflict, "action %s: %v", act.Name, err)
+		}
+		if req.Channel != "" && e.channels[req.Channel] == nil {
+			return nil, errf(http.StatusConflict, "approval channel %q is not configured", req.Channel)
 		}
 		if !e.allowRate(id.Name) {
 			return nil, errf(http.StatusTooManyRequests, "too many approval requests, try again in a minute")
@@ -407,29 +410,29 @@ func (e *Engine) submit(id Identity, name string, params map[string]string, file
 	return e.snapshot(ent), nil
 }
 
-// resolveApproval 确定一个操作使用的审批渠道和接收人
+// ResolveApproval 根据操作的审批设置和已配置的渠道解析接收人，供提交与诊断共用
 //
 // 返回渠道名和接收人的平台用户 ID；没有配置任何渠道时渠道名为空，
 // 这时请求只能通过管理员的应急入口批准
-func (e *Engine) resolveApproval(act *action.Action) (string, []string, error) {
-	name := act.Approval.Channel
+func ResolveApproval(approval action.Approval, channels map[string]store.ChannelConfig) (string, []string, error) {
+	name := approval.Channel
 	if name == "" {
-		switch len(e.cfg.Channels) {
+		switch len(channels) {
 		case 0:
 			return "", nil, nil
 		case 1:
-			for n := range e.cfg.Channels {
+			for n := range channels {
 				name = n
 			}
 		default:
-			return "", nil, errf(http.StatusConflict, "action %q must set approval.channel because several channels are configured", act.Name)
+			return "", nil, fmt.Errorf("set approval.channel because several channels are configured")
 		}
 	}
-	cfg, ok := e.cfg.Channels[name]
-	if !ok || e.channels[name] == nil {
-		return "", nil, errf(http.StatusConflict, "approval channel %q is not configured", name)
+	cfg, ok := channels[name]
+	if !ok {
+		return "", nil, fmt.Errorf("approval channel %q is not configured", name)
 	}
-	aliases := act.Approval.Approvers
+	aliases := approval.Approvers
 	if len(aliases) == 0 {
 		for alias := range cfg.Approvers {
 			aliases = append(aliases, alias)
@@ -440,12 +443,12 @@ func (e *Engine) resolveApproval(act *action.Action) (string, []string, error) {
 	for _, alias := range aliases {
 		pid, ok := cfg.Approvers[alias]
 		if !ok {
-			return "", nil, errf(http.StatusConflict, "approver %q is not configured in channel %q", alias, name)
+			return "", nil, fmt.Errorf("approver %q is not configured in channel %q", alias, name)
 		}
 		recipients = append(recipients, pid)
 	}
 	if len(recipients) == 0 {
-		return "", nil, errf(http.StatusConflict, "channel %q has no approvers", name)
+		return "", nil, fmt.Errorf("channel %q has no approvers", name)
 	}
 	return name, recipients, nil
 }

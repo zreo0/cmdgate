@@ -489,6 +489,38 @@ func TestApprovalFlow(t *testing.T) {
 	})
 }
 
+// TestDoctorChecksApprovalForEachAction 验证诊断能区分自动操作和渠道、审批人引用错误
+func TestDoctorChecksApprovalForEachAction(t *testing.T) {
+	e := newEnv(t)
+	e.startServer("--dev")
+	e.ok("admin", "sync", "--yes", "../examples/actions/hello")
+	e.ok("admin", "doctor")
+
+	e.ok("admin", "sync", "--yes", writeAction(t, "manual", "", "true"))
+	out, code := e.run("admin", "doctor")
+	if code != 1 {
+		t.Fatalf("missing channel returned %d: %s", code, out)
+	}
+	mustContain(t, out, "action manual", "no approval channel")
+
+	e.setupTelegram()
+	e.ok("admin", "doctor")
+	e.ok("admin", "sync", "--yes", writeAction(t, "alias", "approval: {approvers: [missing]}\n", "true"))
+	e.ok("admin", "sync", "--yes", writeAction(t, "mixed", `params: {env: {type: string}}
+risk:
+    default: auto
+    rules:
+        - when: {env: prod}
+          level: approve
+approval: {channel: missing}
+`, "true"))
+	out, code = e.run("admin", "doctor")
+	if code != 1 {
+		t.Fatalf("invalid references returned %d: %s", code, out)
+	}
+	mustContain(t, out, `action alias: approver "missing" is not configured in channel "telegram"`, `action mixed: approval channel "missing" is not configured`)
+}
+
 func TestTamperedActionIsRefused(t *testing.T) {
 	e := newEnv(t)
 	e.startServer("--dev")

@@ -23,6 +23,7 @@ import (
 	"cmdgate/internal/action"
 	"cmdgate/internal/channel"
 	"cmdgate/internal/client"
+	"cmdgate/internal/engine"
 	"cmdgate/internal/platform"
 	"cmdgate/internal/store"
 )
@@ -461,11 +462,20 @@ func adminDoctor(args []string) error {
 	acts, errs := installedActions(st)
 	lock, _ := st.LoadLock()
 	secrets := secretSet(st)
-	var actionIssues, secretIssues []string
+	var actionIssues, secretIssues, channelIssues []string
 	for _, e := range errs {
 		actionIssues = append(actionIssues, e.Error())
 	}
 	for _, a := range acts {
+		if a.Risk.MayRequireApproval() {
+			name, _, err := engine.ResolveApproval(a.Approval, cfg.Channels)
+			switch {
+			case err != nil:
+				channelIssues = append(channelIssues, fmt.Sprintf("action %s: %v", a.Name, err))
+			case name == "":
+				channelIssues = append(channelIssues, fmt.Sprintf("action %s: no approval channel configured (administrator decision only), run: %s channel add telegram", a.Name, store.Name))
+			}
+		}
 		if lock[a.Name].Hash != a.Hash {
 			actionIssues = append(actionIssues, fmt.Sprintf("action %s differs from its installed hash", a.Name))
 		}
@@ -478,7 +488,6 @@ func adminDoctor(args []string) error {
 	check(fmt.Sprintf("actions (%d installed)", len(acts)), actionIssues)
 	check("secrets referenced by actions", secretIssues)
 
-	var channelIssues []string
 	for name, c := range cfg.Channels {
 		driver, err := channel.Lookup(c.Type)
 		if err != nil {
@@ -494,9 +503,6 @@ func adminDoctor(args []string) error {
 		if err != nil {
 			channelIssues = append(channelIssues, fmt.Sprintf("%s: %v", name, err))
 		}
-	}
-	if len(cfg.Channels) == 0 {
-		channelIssues = append(channelIssues, fmt.Sprintf("no approval channel configured, run: %s channel add telegram", store.Name))
 	}
 	check(fmt.Sprintf("approval channels (%d configured)", len(cfg.Channels)), channelIssues)
 

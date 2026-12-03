@@ -394,6 +394,19 @@ func (p Param) checkValue(v string) error {
 	return nil
 }
 
+// MayRequireApproval 检查策略是否声明了人工审批，遇到无条件规则后跳过后续规则和默认值
+func (r Risk) MayRequireApproval() bool {
+	for _, rule := range r.Rules {
+		if rule.Level == LevelApprove {
+			return true
+		}
+		if len(rule.When) == 0 {
+			return false
+		}
+	}
+	return r.Default == LevelApprove
+}
+
 // Level 根据参数值返回本次请求的风险等级
 func (a *Action) Level(params map[string]string) string {
 	for _, r := range a.Risk.Rules {

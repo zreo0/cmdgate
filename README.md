@@ -152,6 +152,8 @@ sudo cmdgate secret set DEPLOY_TOKEN     # Store a required credential without e
 sudo cmdgate admin doctor                # Check permissions, commands, credentials and channels
 ```
 
+`admin doctor` checks approval channels and approver aliases for each action with an approval policy. A setup with only automatic actions can pass without a channel.
+
 > Start agents from a new terminal; see the [deployment guide](docs/deployment.md) for runners that do not load the system PATH.
 
 Remove production credentials from agent-readable locations such as `.env` and `~/.aws`. Keep the approval account outside the agent's control, for example on a separate phone.

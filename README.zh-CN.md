@@ -152,6 +152,8 @@ sudo cmdgate secret set DEPLOY_TOKEN     # 保存命令需要的凭证，交互�
 sudo cmdgate admin doctor                # 检查权限、命令、凭证和渠道
 ```
 
+`admin doctor` 会逐个核对需要人工审批的操作所引用的渠道和审批人别名。只有自动操作时，无需配置渠道也能通过检查。
+
 > 从新终端启动 Agent，不加载系统 PATH 的运行器配置见[部署指南](docs/deployment.md)。
 
 把生产凭证从 `.env`、`~/.aws` 等 Agent 可读位置移走。审批账号也应放在 Agent 无法操作的环境中，例如独立手机。
