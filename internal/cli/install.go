@@ -83,7 +83,9 @@ func cmdInstall(args []string) error {
 		fmt.Println("service: registered and started")
 	}
 	fmt.Printf(`
-next steps:
+try your first request: https://github.com/zreo0/cmdgate#run-your-first-request
+
+next steps for your own actions:
     sudo %[1]s channel add telegram     set up the approval channel
     sudo %[1]s admin sync <dir>         install your actions
     sudo %[1]s secret set <NAME>        store the secrets they need

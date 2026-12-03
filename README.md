@@ -118,6 +118,29 @@ Unmodified system PATH snippets are removed too. Customized content and personal
 
 </details>
 
+## Run your first request
+
+After a fresh local installation, open a new login terminal. This example creates a temporary action directory. Review the files and confirm the sync when prompted. Only registration needs sudo.
+
+```bash
+hello_dir=$(mktemp -d)
+cat > "$hello_dir/action.yaml" <<'YAML'
+name: hello
+description: Print a greeting
+risk:
+    default: auto
+YAML
+cat > "$hello_dir/run" <<'SH'
+#!/bin/sh
+echo 'hello, world'
+SH
+chmod +x "$hello_dir/run"
+sudo /opt/cmdgate/bin/cmdgate admin sync "$hello_dir"
+cmdgate run hello
+```
+
+Look for `state: succeeded` and `hello, world`. This action only prints a greeting and needs no credentials or approval channel.
+
 ## Configure
 
 After installation, an administrator configures an approval channel, registers commands, and stores their credentials:

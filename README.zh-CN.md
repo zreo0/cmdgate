@@ -118,6 +118,29 @@ sudo cmdgate uninstall --purge  # 同时删除数据，包括凭证
 
 </details>
 
+## 运行第一个请求
+
+首次在本机安装后，打开新的登录终端。下面的命令在临时目录中创建一个示例。检查文件内容，在同步时按提示确认。只有注册操作需要 sudo。
+
+```bash
+hello_dir=$(mktemp -d)
+cat > "$hello_dir/action.yaml" <<'YAML'
+name: hello
+description: Print a greeting
+risk:
+    default: auto
+YAML
+cat > "$hello_dir/run" <<'SH'
+#!/bin/sh
+echo 'hello, world'
+SH
+chmod +x "$hello_dir/run"
+sudo /opt/cmdgate/bin/cmdgate admin sync "$hello_dir"
+cmdgate run hello
+```
+
+看到 `state: succeeded` 和 `hello, world` 即表示请求已执行。这个操作只打印问候语，无需配置凭证或审批渠道。
+
 ## 配置
 
 安装后由管理员配置审批渠道、注册命令并保存凭证：
